@@ -274,11 +274,11 @@ void salir()
     Bloque *current = listaBloques;
     while(current != NULL)
     {
-        Bloque *next = current->next;
+        Bloque *previous = current->previous;
         free(current->data);
         free(current->bloqueName);
         free(current);
-        current = next;
+        current = previous;
     }
     if(stopWords != NULL)
     {
