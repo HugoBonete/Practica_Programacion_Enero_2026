@@ -28,5 +28,7 @@ char *lowerCase(char *str);
 int cargarStopWords();
 void verStopWords();
 void cambiarPrompt(char *newPrompt);
+void salir();
+int comprobarFichero(char *name);
 
 #endif

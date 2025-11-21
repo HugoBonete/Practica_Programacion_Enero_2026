@@ -14,23 +14,23 @@ char promp_default [256] = ":>>";
 char *prompt = promp_default;
 char delimiters[256] = {' ', '\n'};
 int cntDelimiters = 2;
-char *stopWords = NULL;
+
+char **stopWords = NULL;
+int stopWordsSize = 0;
 
 typedef struct Node {
     char *bloqueName;
     char *data;
     int sizeTotal;
-    int numFiles;
     struct Node *previous;
 } Bloque;
 
-Bloque *listaBloques = NULL;
 Bloque *bloqueActual = NULL;
 
 //Cambia el prompt actual
 void cambiarPrompt(char *newPrompt)
 {
-    snprintf(prompt, 256, " [%s] :>>", newPrompt);
+    snprintf(prompt, 256, "[%s]:>>", newPrompt);
 }
 
 //Convierte una cadena a minusculas
@@ -58,45 +58,73 @@ int calcularNumFicheros(char *input)
     return cnt;
 }
 
+
 int cargarStopWords()
 {
-    //Abro fichero
     FILE *file = fopen("_stop_words.txt", "rb");
-    if(file == NULL) 
+    if (!file)
     {
         printf(COLOR_RED "Error: No existe el fichero '_stop_words.txt'\n" COLOR_WHITE);
         return 0;
     }
 
     fseek(file, 0, SEEK_END);
-    int fileSize = ftell(file);
+    long fileSize = ftell(file);
+    fseek(file, 0, SEEK_SET);
 
-    if(fileSize == 0)
+    if (fileSize <= 0)
     {
         printf(COLOR_RED "Error: no hay 'stop words'\n" COLOR_WHITE);
         fclose(file);
         return 0;
     }
 
-    //Lectura del fichero
-    fseek(file, 0, SEEK_SET);
-    stopWords = malloc(fileSize + 1);
-    fread(stopWords, 1, fileSize, file);
+    char *buffer = malloc(fileSize + 1);
+    fread(buffer, 1, fileSize, file);
+    buffer[fileSize] = '\0';
+    fclose(file);
 
-    stopWords[fileSize] = '\0';
+    stopWords = NULL;
+    stopWordsSize = 0;
+
+    char *token = strtok(buffer, " \t\r\n");
+    while (token)
+    {
+        char **tmp = realloc(stopWords, (stopWordsSize + 1) * sizeof(char*));
+        if (!tmp)
+        {
+            free(buffer);
+            free(stopWords);
+            printf(COLOR_RED "Error reservando memoria\n" COLOR_RESET);
+            return 0;
+        }
+
+        stopWords = tmp;
+        stopWords[stopWordsSize] = strdup(token);
+
+        stopWordsSize++;
+        token = strtok(NULL, " \t\r\n");
+    }
+
+    free(buffer);
     return 1;
 }
 
-void borrarStopWords()
+
+void borrarStopWords(char *data)
 {
     int status = 0;
     if(stopWords == NULL)
     {
         status = cargarStopWords();
     }
-    if(status == 1)
+    if(status != 1)
     {
-
+        return;
+    }
+    for(int i = 0; i < stopWordsSize; i++)
+    {
+        strtok(data, "stopWords[i]");
     }
 }
 
@@ -111,23 +139,90 @@ void verStopWords()
     if(status == 1)
     {
         printf(COLOR_GREEN "\nLas 'stop words' cargadas son:\n");
-        printf("%s\n \n", stopWords);
+        for(int i = 0; i < stopWordsSize; i++)
+        {
+            printf("%s\n", stopWords[i]);
+        }
     }
 }
 
-//Funcion para cargar los archivos en un bloque
-Bloque cargarBloque(char *nomFich) 
+
+void contarLineas()
 {
+    if(bloqueActual == NULL)
+    {
+        printf(COLOR_RED "Error: No hay ningun bloque cargado en memoria\n" COLOR_WHITE);
+        return;
+    }
+    char *data = strdup(bloqueActual->data);
+    int cnt = 0;
+    char *token = strtok(data, "\n");
+    while(token != NULL)
+    {
+        cnt++;
+        token = strtok(NULL, ".!?");
+    }
+    printf(COLOR_GREEN "El bloque '%s' tiene %d frases\n" COLOR_WHITE, bloqueActual->bloqueName, cnt);
+    free(data);
+}
+
+
+void contarFrases()
+{
+    if(bloqueActual == NULL)
+    {
+        printf(COLOR_RED "Error: No hay ningun bloque cargado en memoria\n" COLOR_WHITE);
+        return;
+    }
+    char *data = strdup(bloqueActual->data);
+    int cnt = 0;
+    char *token = strtok(data, ".");
+    while(token != NULL)
+    {
+        cnt++;
+        token = strtok(NULL, ".");
+    }
+    printf(COLOR_GREEN "El bloque '%s' tiene %d frases\n" COLOR_WHITE, bloqueActual->bloqueName, cnt);
+    free(data);
+}
+
+
+int comprobarFichero(char *name)
+{
+    if(name == NULL) return 0;
+    Bloque *aux = bloqueActual;
+    while(aux != NULL)
+    {
+        if(strcmp(aux->bloqueName, name) == 0)
+        {
+            return 1;
+        }
+        aux = aux->previous;
+    }
+    return 0;
+}
+
+//Funcion para cargar los archivos en un bloque
+void cargarBloque(char *nomFich) 
+{
+    char *auxNom = (strdup(nomFich));
+    if(comprobarFichero(strtok(auxNom, " ")) == 1)
+    {
+        
+        printf(COLOR_RED "Error: El bloque con nombre '%s' ya esta cargado en memoria\n" COLOR_WHITE, auxNom);
+        return;
+    }
     int n = calcularNumFicheros(nomFich);
-    Bloque B = {0};
-    B.numFiles = n;
+    Bloque *B = malloc(sizeof(Bloque));
+    memset(B, 0, sizeof(Bloque));
+    
     int totalSize = 0;
     
     char **listaFich = malloc(n * sizeof(char*)); 
     if(listaFich == NULL) 
     {
         printf(COLOR_RED "Error: No has adjuntado archivos para cargar\n" COLOR_RESET);
-        return B;
+        return;
     }
     
     //Se copia la cadena para tokenizar sin modificar el original
@@ -140,20 +235,21 @@ Bloque cargarBloque(char *nomFich)
         token = strtok(NULL, " ");
     }
     cambiarPrompt(listaFich[0]);
+    B->bloqueName = strdup(listaFich[0]);
 
     for(int i = 0; i < n; i++) 
     {
         FILE *file = fopen(listaFich[i], "rb");
         if(file == NULL) 
         {
-            printf(COLOR_RED "Error: Could not open file %s\n" COLOR_RESET, listaFich[i]);
+            printf(COLOR_RED "Error: El fichero '%s' no existe\n" COLOR_RESET, listaFich[i]);
             for(int j=0; j<n; j++)
             {
                 free(listaFich[j]);
             }
             free(listaFich);
-            B.data = NULL;
-            return B;
+            B->data = NULL;
+            return;
         }
         fseek(file, 0, SEEK_END);
 
@@ -162,9 +258,9 @@ Bloque cargarBloque(char *nomFich)
         fclose(file);
     }
 
-    B.sizeTotal = totalSize;
-    B.data = malloc(totalSize);
-    if(B.data == NULL)
+    B->sizeTotal = totalSize;
+    B->data = malloc(totalSize);
+    if(B->data == NULL)
     {
         printf(COLOR_RED "Error: Ha habido un error reservando la memoria para los archivos\n" COLOR_RESET);
         for(int j=0; j<n; j++)
@@ -173,7 +269,7 @@ Bloque cargarBloque(char *nomFich)
         }
         free(listaFich);
         
-        return B;
+        return;
     }
 
     int offset = 0;
@@ -182,15 +278,15 @@ Bloque cargarBloque(char *nomFich)
         FILE *file = fopen(listaFich[i], "rb");
         if(file == NULL) 
         {
-             printf(COLOR_RED "Error: el fichero '%s' no existe\n" COLOR_RESET, listaFich[i]);
-             continue; 
+            printf(COLOR_RED "Error: El fichero '%s' esta vacio\n" COLOR_RESET, listaFich[i]);
+            continue; 
         }
         
         fseek(file, 0, SEEK_END);
         int fileSize = ftell(file);
         fseek(file, 0, SEEK_SET);
         
-        fread(B.data + offset, 1, fileSize, file);
+        fread(B->data + offset, 1, fileSize, file);
         offset += fileSize;
         fclose(file);
     }
@@ -198,10 +294,51 @@ Bloque cargarBloque(char *nomFich)
         free(listaFich[i]);
     }
 
-    B.previous = bloqueActual;
-    bloqueActual = &B;
+    B->previous = bloqueActual;
+    bloqueActual = B;
     free(listaFich);
-    return B;
+}
+
+
+void verPalabras(char *input)
+{
+    if(input == NULL)
+    {
+        printf(COLOR_RED "Error: No se han introducido palabras para buscar\n" COLOR_WHITE);
+        return;
+    }else if(bloqueActual == NULL || bloqueActual->data == NULL)
+    {
+        printf(COLOR_RED "Error: No hay ningun bloque cargado en memoria\n" COLOR_WHITE);
+        return;
+    }
+
+    char *subcommand = strdup(input);
+    printf("subcomando: %s\n", subcommand);
+    char *palabra = strtok(subcommand, " ");
+    
+
+    while(palabra != NULL)
+    {
+        printf("\npalabra a buscar: %s\n", palabra);
+        char *dataCopy = strdup(bloqueActual->data);
+        int cnt = 0;
+        for(char *temp = strtok(dataCopy, " "); temp != NULL; temp = strtok(NULL, " "))
+        {
+            if(strcmp(lowerCase(temp), palabra) == 0)
+            {
+                cnt++;
+            }
+        }
+        if(cnt > 0)
+        {
+            printf("La palabra '%s' se encuentra %d veces\n", palabra, cnt, COLOR_GREEN);
+        }
+        palabra = strtok(NULL, " ");
+        printf("palabra a buscar: %s\n", palabra);
+        free(dataCopy);
+    }
+
+    free(subcommand);
 }
 
 //Muestra los delimitadores actuales
@@ -230,6 +367,7 @@ int delimeterExists(char c, char *delimiters, int numDelims)
     }
     return 0;
 }
+
 
 //Inserta delimitadores toma como argumento la cadena completa despues del comando 
 void delimitadorInsertar(char *input)
@@ -271,7 +409,7 @@ void cambiarNombreBloque(char *newName)
 
 void salir()
 {
-    Bloque *current = listaBloques;
+    Bloque *current = bloqueActual;
     while(current != NULL)
     {
         Bloque *previous = current->previous;
@@ -280,10 +418,17 @@ void salir()
         free(current);
         current = previous;
     }
-    if(stopWords != NULL)
+
+    if (stopWords == NULL) exit(0);
+
+    for (int i = 0; i < stopWordsSize; i++)
     {
-        free(stopWords);
+        free(stopWords[i]); 
     }
+    free(stopWords);
+    stopWords = NULL;
+    stopWordsSize = 0;
+    printf("adis");
     exit(0);
 }
 
@@ -291,17 +436,17 @@ void salir()
 void ejecutarComando(char input[])
 {
     input[strcspn(input, "\n")] = '\0';
-    char *command = strtok(input, " ");
+    char *command = strtok(strdup(input), " ");
     if(strcmp(command, "delimitador") == 0)
     {
         char *subcommand = strtok(NULL, " ");
         if(strcmp(subcommand, "ver") == 0)
-         {
+        {
             delimitadorVer();
-         } else if(strcmp(subcommand, "insertar") == 0)
-         {
+        }else if(strcmp(subcommand, "insertar") == 0)
+        {
             delimitadorInsertar(strtok(NULL, "\0"));
-         }
+        }
     }else if(strcmp(command, "cargar") == 0)
     {
         cargarBloque(strtok(NULL, "\n")); 
@@ -311,7 +456,15 @@ void ejecutarComando(char input[])
         {
             verStopWords();
         }
-
+    }else if(strcmp(command, "ver") == 0)
+    {
+        verPalabras(strtok(NULL, "\n"));
+    }else if(strcmp(command, "frases") == 0)
+    {
+        contarFrases();
+    }else if(strcmp(command, "lineas") == 0)
+    {
+        contarLineas();
     }else if(strcmp(command, "salir") == 0)
     {
         printf(COLOR_GREEN "Fin...\n" COLOR_RESET);
