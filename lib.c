@@ -136,14 +136,12 @@ void verStopWords()
     {
         status = cargarStopWords();
     }
-    if(status == 1)
+    printf(COLOR_GREEN "\nLas 'stop words' cargadas son:\n");
+    for(int i = 0; i < stopWordsSize; i++)
     {
-        printf(COLOR_GREEN "\nLas 'stop words' cargadas son:\n");
-        for(int i = 0; i < stopWordsSize; i++)
-        {
-            printf("%s\n", stopWords[i]);
-        }
+        printf("%s\n", stopWords[i]);
     }
+    
 }
 
 
@@ -313,16 +311,17 @@ void verPalabras(char *input)
     }
 
     char *subcommand = strdup(input);
-    printf("subcomando: %s\n", subcommand);
-    char *palabra = strtok(subcommand, " ");
+    char *ptr1, *ptr2;
+    char *palabra = strtok_r(subcommand, " ", &ptr1);
     
 
     while(palabra != NULL)
     {
-        printf("\npalabra a buscar: %s\n", palabra);
+        /*printf("subcomando: %s\n", subcommand);
+        printf("\npalabra a buscar: %s\n", palabra);*/
         char *dataCopy = strdup(bloqueActual->data);
         int cnt = 0;
-        for(char *temp = strtok(dataCopy, " "); temp != NULL; temp = strtok(NULL, " "))
+        for(char *temp = strtok_r(dataCopy, delimiters, &ptr2); temp != NULL; temp = strtok_r(NULL, delimiters, &ptr2))
         {
             if(strcmp(lowerCase(temp), palabra) == 0)
             {
@@ -333,9 +332,8 @@ void verPalabras(char *input)
         {
             printf("La palabra '%s' se encuentra %d veces\n", palabra, cnt, COLOR_GREEN);
         }
-        palabra = strtok(NULL, " ");
-        printf("palabra a buscar: %s\n", palabra);
         free(dataCopy);
+        palabra = strtok_r(NULL, " ", &ptr1);
     }
 
     free(subcommand);
@@ -428,7 +426,7 @@ void salir()
     free(stopWords);
     stopWords = NULL;
     stopWordsSize = 0;
-    printf("adis");
+    printf(COLOR_GREEN "Fin...\n" COLOR_WHITE);
     exit(0);
 }
 
@@ -467,7 +465,7 @@ void ejecutarComando(char input[])
         contarLineas();
     }else if(strcmp(command, "salir") == 0)
     {
-        printf(COLOR_GREEN "Fin...\n" COLOR_RESET);
+        
         salir();
     }else{
         printf(COLOR_RED "Error: Comando no reconocido '%s'\n" COLOR_WHITE , command);
