@@ -206,7 +206,6 @@ void cargarBloque(char *nomFich)
     char *auxNom = (strdup(nomFich));
     if(comprobarFichero(strtok(auxNom, " ")) == 1)
     {
-        
         printf(COLOR_RED "Error: El bloque con nombre '%s' ya esta cargado en memoria\n" COLOR_WHITE, auxNom);
         return;
     }
@@ -298,6 +297,19 @@ void cargarBloque(char *nomFich)
 }
 
 
+void verBloques()
+{
+    Bloque *temp = bloqueActual;
+    while(temp != NULL)
+    {
+        Bloque *previous = temp->previous;
+        printf(COLOR_GREEN "Bloque: %s, Tamano total: %d\n" COLOR_WHITE, temp->bloqueName);
+        temp = previous;
+    }
+    free(temp);
+}
+
+
 void verPalabras(char *input)
 {
     if(input == NULL)
@@ -382,7 +394,7 @@ void delimitadorInsertar(char *input)
         {
             printf(COLOR_RED "Error: '%s' no es un delimitador de un solo caracter .\n" COLOR_RESET, token);
             token = strtok(NULL, " ");
-            continue;
+            return;
         }
 
         char c = token[0];
@@ -448,6 +460,9 @@ void ejecutarComando(char input[])
     }else if(strcmp(command, "cargar") == 0)
     {
         cargarBloque(strtok(NULL, "\n")); 
+    }else if(strcmp(command, "bloques") == 0)
+    {
+        verBloques();
     }else if(strcmp(command, "filtro") == 0)
     {
         if(strcmp(strtok(NULL, " "), "ver") == 0)
