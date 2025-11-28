@@ -206,7 +206,6 @@ void cargarBloque(char *nomFich)
     char *auxNom = (strdup(nomFich));
     if(comprobarFichero(strtok(auxNom, " ")) == 1)
     {
-        
         printf(COLOR_RED "Error: El bloque con nombre '%s' ya esta cargado en memoria\n" COLOR_WHITE, auxNom);
         return;
     }
@@ -298,6 +297,57 @@ void cargarBloque(char *nomFich)
 }
 
 
+void verBloques()
+{
+    Bloque *temp = bloqueActual;
+    while(temp != NULL)
+    {
+        Bloque *previous = temp->previous;
+        printf(COLOR_GREEN "Bloque: %s, Tamano total: %d\n" COLOR_WHITE, temp->bloqueName);
+        temp = previous;
+    }
+    free(temp);
+}
+
+
+void cambiarBloque(char *name)
+{
+    if(name == NULL)
+    {
+        printf(COLOR_RED "Error: No se ha introducido el nombre del bloque\n" COLOR_WHITE);
+        return;
+    }
+
+    Bloque *temp = bloqueActual;
+    Bloque *prev = NULL;
+    while(temp != NULL)
+    {
+        if(strcmp(temp->bloqueName, name) == 0)
+        {
+
+            if(temp == bloqueActual)
+            {
+                printf(COLOR_GREEN "El bloque %s ya esta seleccionado\n" COLOR_WHITE, name);
+                return;
+            }
+
+            if (prev != NULL)
+            {
+                prev->previous = temp->previous;
+            }
+            temp->previous = bloqueActual;
+            bloqueActual = temp;
+            cambiarPrompt(name);
+            printf(COLOR_GREEN "Bloque cambiado a '%s'\n" COLOR_WHITE, name);
+            return;
+        }
+        prev = temp;
+        temp = temp->previous;
+    }
+    printf(COLOR_RED "Error: No existe ningun bloque con el nombre '%s'\n" COLOR_WHITE, name);
+}
+
+
 void verPalabras(char *input)
 {
     if(input == NULL)
@@ -382,7 +432,7 @@ void delimitadorInsertar(char *input)
         {
             printf(COLOR_RED "Error: '%s' no es un delimitador de un solo caracter .\n" COLOR_RESET, token);
             token = strtok(NULL, " ");
-            continue;
+            return;
         }
 
         char c = token[0];
@@ -417,7 +467,11 @@ void salir()
         current = previous;
     }
 
-    if (stopWords == NULL) exit(0);
+    if (stopWords == NULL)
+    {
+        printf(COLOR_GREEN "Fin...\n" COLOR_WHITE);
+        exit(0);
+    }
 
     for (int i = 0; i < stopWordsSize; i++)
     {
@@ -448,6 +502,12 @@ void ejecutarComando(char input[])
     }else if(strcmp(command, "cargar") == 0)
     {
         cargarBloque(strtok(NULL, "\n")); 
+    }else if(strcmp(command, "bloques") == 0)
+    {
+        verBloques();
+    }else if (strcmp(command, "cambiar") == 0)
+    {
+        cambiarBloque(strtok(NULL, " "));
     }else if(strcmp(command, "filtro") == 0)
     {
         if(strcmp(strtok(NULL, " "), "ver") == 0)
