@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,10 +19,18 @@ int cntDelimiters = 2;
 char **stopWords = NULL;
 int stopWordsSize = 0;
 
+typedef struct Palabras{
+    char *key;
+    int value;
+    struct Palabras *next;
+    int size;
+} Palabra;
+
 typedef struct Node {
     char *bloqueName;
     char *data;
     int sizeTotal;
+    Palabra *primera_palabra;
     struct Node *previous;
 } Bloque;
 
@@ -200,6 +209,88 @@ int comprobarFichero(char *name)
     return 0;
 }
 
+
+void ordenarPalabras(Palabra **tabla)
+{
+    if(tabla == NULL || *tabla == NULL || (*tabla)->next == NULL)
+    {
+        return;
+    }
+
+    Palabra *sorted = NULL;
+
+    while(*tabla != NULL)
+    {
+        Palabra *current = *tabla;
+        Palabra *maxNode = current;
+        Palabra *prevMax = NULL;
+        Palabra *prev = NULL;
+
+        while(current != NULL)
+        {
+            if(current->value > maxNode->value)
+            {
+                maxNode = current;
+                prevMax = prev;
+            }
+            prev = current;
+            current = current->next;
+        }
+
+        if(prevMax != NULL)
+        {
+            prevMax->next = maxNode->next;
+        }
+        else
+        {
+            *tabla = maxNode->next;
+        }
+        maxNode->next = sorted;
+        sorted = maxNode;
+    }
+
+    *tabla = sorted;
+}
+
+
+Palabra *contarPalabras(Bloque *bloque)
+{
+    if(bloque == NULL || bloque->data == NULL)
+    {
+        return NULL;
+    }
+
+    char *dataCopy = strdup(bloque->data);
+    Palabra *tabla = NULL;
+    char *ptr1;
+
+    for(char *word = strtok_r(dataCopy, delimiters, &ptr1); word != NULL; word = strtok_r(NULL, delimiters, &ptr1))
+    {
+        Palabra *current = tabla;
+        while(current != NULL)
+        {
+            if(strcmp(current->key, word) == 0)
+            {
+                current->value++;
+                break;
+            }
+            current = current->next;
+        }
+        if(current == NULL)
+        {
+            Palabra *newNode = malloc(sizeof(Palabra));
+            newNode->key = strdup(word);
+            newNode->value = 1;
+            newNode->next = tabla;
+            tabla = newNode;
+        }
+    }
+    ordenarPalabras(&tabla);
+    Palabra *current = tabla;
+    free(dataCopy);
+    return tabla;
+}
+
 //Funcion para cargar los archivos en un bloque
 void cargarBloque(char *nomFich) 
 {
@@ -290,7 +381,7 @@ void cargarBloque(char *nomFich)
     for(int i = 0; i < n; i++) {
         free(listaFich[i]);
     }
-
+    B->primera_palabra = contarPalabras(B);
     B->previous = bloqueActual;
     bloqueActual = B;
     free(listaFich);
@@ -324,7 +415,6 @@ void cambiarBloque(char *name)
     {
         if(strcmp(temp->bloqueName, name) == 0)
         {
-
             if(temp == bloqueActual)
             {
                 printf(COLOR_GREEN "El bloque %s ya esta seleccionado\n" COLOR_WHITE, name);
@@ -361,31 +451,27 @@ void verPalabras(char *input)
     }
 
     char *subcommand = strdup(input);
-    char *ptr1, *ptr2;
+    char *ptr1;
     char *palabra = strtok_r(subcommand, " ", &ptr1);
-    
 
     while(palabra != NULL)
     {
         /*printf("subcomando: %s\n", subcommand);
         printf("\npalabra a buscar: %s\n", palabra);*/
-        char *dataCopy = strdup(bloqueActual->data);
+        Palabra *lista = bloqueActual->primera_palabra;
         int cnt = 0;
-        for(char *temp = strtok_r(dataCopy, delimiters, &ptr2); temp != NULL; temp = strtok_r(NULL, delimiters, &ptr2))
+        while(lista != NULL)
         {
-            if(strcmp(lowerCase(temp), palabra) == 0)
+            char *temp = strdup(lista -> key);
+            if(strcmp(lowerCase(temp), lowerCase(palabra)) == 0)
             {
-                cnt++;
+                printf(COLOR_GREEN "La palabra '%s' se encuentra %d veces\n", palabra, lista->value, COLOR_WHITE);
             }
+            free(temp);
+            lista = lista->next;
         }
-        if(cnt > 0)
-        {
-            printf("La palabra '%s' se encuentra %d veces\n", palabra, cnt, COLOR_GREEN);
-        }
-        free(dataCopy);
         palabra = strtok_r(NULL, " ", &ptr1);
     }
-
     free(subcommand);
 }
 
@@ -420,6 +506,8 @@ int delimeterExists(char c, char *delimiters, int numDelims)
 //Inserta delimitadores toma como argumento la cadena completa despues del comando 
 void delimitadorInsertar(char *input)
 {
+    char *copy = strdup(input);
+    strcpy(copy, input);
     char *token = strtok(input, " ");
     if(token == NULL) 
     {
@@ -430,29 +518,72 @@ void delimitadorInsertar(char *input)
     {
         if(strlen(token) != 1) 
         {
-            printf(COLOR_RED "Error: '%s' no es un delimitador de un solo caracter .\n" COLOR_RESET, token);
+            printf(COLOR_RED "Error: '%s' no es un delimitador de un solo caracter, se cancela la operacion.\n" COLOR_RESET, token);
             token = strtok(NULL, " ");
             return;
         }
+        token = strtok(NULL, " ");
+    }
 
-        char c = token[0];
-
+    char *token2 = strtok(copy, " ");
+    while(token2 != NULL)
+    {
+        char c = token2[0];
         if(!delimeterExists(c, delimiters, cntDelimiters)) 
         {
             delimiters[cntDelimiters++] = c;
         }else{
             printf(COLOR_RED "Error: El delimitador '%c' ya existe\n" COLOR_RESET, c);
         }
-        token = strtok(NULL, " ");
+        token2 = strtok(NULL, " ");
     }
-
     delimiters[cntDelimiters] = '\0';
+    free(copy);
+    if(bloqueActual != NULL)
+    {
+        Palabra *current = bloqueActual->primera_palabra;
+        while(current != NULL)
+        {
+            Palabra *next = current->next;
+            free(current->key);
+            free(current);
+            current = next;
+        }
+        bloqueActual ->primera_palabra = contarPalabras(bloqueActual);
+    }
 }
 
 
-void cambiarNombreBloque(char *newName)
+void verTop(char *number)
 {
-
+    if(number == NULL)
+    {
+        printf(COLOR_RED "Error: No se ha introducido un numero para mostrar el top\n" COLOR_WHITE);
+        return;
+    }
+    
+    if(bloqueActual == NULL || bloqueActual->primera_palabra == NULL)
+    {
+        printf(COLOR_RED "Error: No hay palabras en el bloque actual\n" COLOR_WHITE);
+        return;
+    }
+    
+    int input = atoi(number);
+    if(input <= 0)
+    {
+        printf(COLOR_RED "Error: El numero debe ser mayor que 0\n" COLOR_WHITE);
+        return;
+    }
+    
+    Palabra *current = bloqueActual->primera_palabra;
+    int cnt = 0;
+    
+    while(current != NULL && cnt < input)
+    {
+        printf(COLOR_GREEN "Palabra: '%s', Frecuencia: %d\n" COLOR_WHITE, current->key, current->value);
+        current = current->next;
+        cnt++;
+    }
 }
 
 void salir()
@@ -498,6 +629,8 @@ void ejecutarComando(char input[])
         }else if(strcmp(subcommand, "insertar") == 0)
         {
             delimitadorInsertar(strtok(NULL, "\0"));
+        }else{
+            printf(COLOR_RED "Error: Subcomando no reconocido '%s'\n" COLOR_WHITE , subcommand);
         }
     }else if(strcmp(command, "cargar") == 0)
     {
@@ -508,11 +641,17 @@ void ejecutarComando(char input[])
     }else if (strcmp(command, "cambiar") == 0)
     {
         cambiarBloque(strtok(NULL, " "));
+    }else if(strcmp(command, "top") == 0)
+    {
+        char *input = strtok(NULL, " ");
+        verTop(input);
     }else if(strcmp(command, "filtro") == 0)
     {
         if(strcmp(strtok(NULL, " "), "ver") == 0)
         {
             verStopWords();
+        }else{
+            printf(COLOR_RED "Error: Subcomando no reconocido\n" COLOR_WHITE);
         }
     }else if(strcmp(command, "ver") == 0)
     {
@@ -551,5 +690,5 @@ void printMainMenu()
     printf("%s", prompt);
     char input[256];
     fgets(input, sizeof(input), stdin);
-    ejecutarComando(lowerCase(input));
+    ejecutarComando(input);
 }
