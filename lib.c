@@ -262,7 +262,7 @@ void ordenarPalabras(Palabra **tabla)
 
         while(current != NULL)
         {
-            if(current->value > maxNode->value)
+            if(current->value < maxNode->value)
             {
                 maxNode = current;
                 prevMax = prev;
@@ -519,6 +519,10 @@ void verPalabras(char *input)
             if(strcmp(lowerCase(temp), lowerCase(palabra)) == 0)
             {
                 printf(COLOR_GREEN "La palabra '%s' se encuentra %d veces\n", palabra, lista->value, COLOR_WHITE);
+            }
+            if(cnt == 0 && lista->next == NULL)
+            {
+                printf(COLOR_RED "La palabra '%s' no se encuentra en el bloque actual\n" COLOR_WHITE, palabra);
             }
             free(temp);
             lista = lista->next;
