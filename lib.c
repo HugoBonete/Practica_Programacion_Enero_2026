@@ -127,7 +127,6 @@ void borrarStopWords(char *data)
     char *resultado = data;
     int offset = 0;
     
-    // Procesar carácter por carácter para preservar \n
     char *inicio = temp;
     char palabra[256];
     int pos = 0;
@@ -136,12 +135,10 @@ void borrarStopWords(char *data)
     {
         if(temp[i] == '\n')
         {
-            // Procesar palabra acumulada si existe
             if(pos > 0)
             {
                 palabra[pos] = '\0';
                 
-                // Verificar si es stop word
                 int esStopWord = 0;
                 char *wordLower = strdup(palabra);
                 lowerCase(wordLower);
@@ -170,13 +167,10 @@ void borrarStopWords(char *data)
                 free(wordLower);
                 pos = 0;
             }
-            
-            // Preservar el salto de línea
             resultado[offset++] = '\n';
         }
         else if(temp[i] == ' ' || temp[i] == '\t')
         {
-            // Procesar palabra acumulada
             if(pos > 0)
             {
                 palabra[pos] = '\0';
@@ -212,12 +206,10 @@ void borrarStopWords(char *data)
         }
         else
         {
-            // Acumular caracteres de la palabra
             palabra[pos++] = temp[i];
         }
     }
     
-    // Procesar última palabra si existe
     if(pos > 0)
     {
         palabra[pos] = '\0';
@@ -842,17 +834,17 @@ void printMainMenu()
 {
     printf(COLOR_WHITE);
     printf("Available Commands:\n");
-    printf("-> Delimitador ver \n");
-    printf("-> Delimitador insertar <delim1>[,<delim2>, ...]\n");
-    printf("-> Cargar [stop] <fichero1> [<fichero2>, ...]\n");
-    printf("-> Bloques\n");
-    printf("-> Cambiar <nombre_bloque\n");
-    printf("-> Filtro ver\n");
-    printf("-> Top <N>\n");
-    printf("-> Ver <palabra1> [<palabra2>, ...]\n");
-    printf("-> Lineas\n");
-    printf("-> Frases\n");
-    printf("-> Salir\n");
+    printf("-> delimitador ver \n");
+    printf("-> delimitador insertar <delim1>[,<delim2>, ...]\n");
+    printf("-> cargar [stop] <fichero1> [<fichero2>, ...]\n");
+    printf("-> bloques\n");
+    printf("-> cambiar <nombre_bloque>\n");
+    printf("-> filtro ver\n");
+    printf("-> top <N>\n");
+    printf("-> ver <palabra1> [<palabra2>, ...]\n");
+    printf("-> lineas\n");
+    printf("-> frases\n");
+    printf("-> salir\n");
     printf("%s", prompt);
     char input[256];
     fgets(input, sizeof(input), stdin);
