@@ -124,19 +124,111 @@ void borrarStopWords(char *data)
     if(stopWords == NULL && !cargarStopWords()) return;
     
     char *temp = strdup(data);
-    char *ptr1;
     char *resultado = data;
     int offset = 0;
     
-    for(char *word = strtok_r(temp, delimiters, &ptr1); word != NULL; word = strtok_r(NULL, delimiters, &ptr1))
+    // Procesar carácter por carácter para preservar \n
+    char *inicio = temp;
+    char palabra[256];
+    int pos = 0;
+    
+    for(int i = 0; temp[i] != '\0'; i++)
     {
+        if(temp[i] == '\n')
+        {
+            // Procesar palabra acumulada si existe
+            if(pos > 0)
+            {
+                palabra[pos] = '\0';
+                
+                // Verificar si es stop word
+                int esStopWord = 0;
+                char *wordLower = strdup(palabra);
+                lowerCase(wordLower);
+                
+                for(int j = 0; j < stopWordsSize; j++)
+                {
+                    char *stopLower = strdup(stopWords[j]);
+                    lowerCase(stopLower);
+                    
+                    if(strcmp(wordLower, stopLower) == 0)
+                    {
+                        esStopWord = 1;
+                        free(stopLower);
+                        break;
+                    }
+                    free(stopLower);
+                }
+                
+                if(!esStopWord)
+                {
+                    strcpy(resultado + offset, palabra);
+                    offset += strlen(palabra);
+                    resultado[offset++] = ' ';
+                }
+                
+                free(wordLower);
+                pos = 0;
+            }
+            
+            // Preservar el salto de línea
+            resultado[offset++] = '\n';
+        }
+        else if(temp[i] == ' ' || temp[i] == '\t')
+        {
+            // Procesar palabra acumulada
+            if(pos > 0)
+            {
+                palabra[pos] = '\0';
+                
+                int esStopWord = 0;
+                char *wordLower = strdup(palabra);
+                lowerCase(wordLower);
+                
+                for(int j = 0; j < stopWordsSize; j++)
+                {
+                    char *stopLower = strdup(stopWords[j]);
+                    lowerCase(stopLower);
+                    
+                    if(strcmp(wordLower, stopLower) == 0)
+                    {
+                        esStopWord = 1;
+                        free(stopLower);
+                        break;
+                    }
+                    free(stopLower);
+                }
+                
+                if(!esStopWord)
+                {
+                    strcpy(resultado + offset, palabra);
+                    offset += strlen(palabra);
+                    resultado[offset++] = ' ';
+                }
+                
+                free(wordLower);
+                pos = 0;
+            }
+        }
+        else
+        {
+            // Acumular caracteres de la palabra
+            palabra[pos++] = temp[i];
+        }
+    }
+    
+    // Procesar última palabra si existe
+    if(pos > 0)
+    {
+        palabra[pos] = '\0';
+        
         int esStopWord = 0;
-        char *wordLower = strdup(word);
+        char *wordLower = strdup(palabra);
         lowerCase(wordLower);
         
-        for(int i = 0; i < stopWordsSize; i++)
+        for(int j = 0; j < stopWordsSize; j++)
         {
-            char *stopLower = strdup(stopWords[i]);
+            char *stopLower = strdup(stopWords[j]);
             lowerCase(stopLower);
             
             if(strcmp(wordLower, stopLower) == 0)
@@ -150,17 +242,14 @@ void borrarStopWords(char *data)
         
         if(!esStopWord)
         {
-            strcpy(resultado + offset, word);
-            offset += strlen(word);
-            resultado[offset++] = ' ';
+            strcpy(resultado + offset, palabra);
+            offset += strlen(palabra);
         }
         
         free(wordLower);
     }
     
-    if(offset > 0) resultado[offset - 1] = '\0';
-    else resultado[0] = '\0';
-    
+    resultado[offset] = '\0';
     free(temp);
 }
 
@@ -395,7 +484,7 @@ void cargarBloque(char *nomFich)
     }
 
     B->sizeTotal = totalSize;
-    B->data = malloc(totalSize);
+    B->data = malloc(totalSize + 1);
     if(B->data == NULL)
     {
         printf(COLOR_RED "Error: Ha habido un error reservando la memoria para los archivos\n" COLOR_RESET);
@@ -426,6 +515,9 @@ void cargarBloque(char *nomFich)
         offset += fileSize;
         fclose(file);
     }
+
+    B->data[totalSize] = '\0';
+
     if(borrar == 1)
     {
         borrarStopWords(B->data);
@@ -563,6 +655,11 @@ int delimeterExists(char c, char *delimiters, int numDelims)
 //Inserta delimitadores toma como argumento la cadena completa despues del comando 
 void delimitadorInsertar(char *input)
 {
+    if(input == NULL) 
+    {
+        printf(COLOR_RED "Error: No se han introducido delimitadores para insertar\n" COLOR_RESET);
+        return;
+    }
     char *copy = strdup(input);
     strcpy(copy, input);
     char *token = strtok(input, " ");
