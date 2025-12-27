@@ -8,7 +8,6 @@
 #define COLOR_RED "\033[1;31m"
 #define COLOR_GREEN "\033[1;32m"
 #define COLOR_RESET "\033[0m"
-#define error_msg(msg) fprintf(stderr, COLOR_RED "Error: %s\n" COLOR_RESET, msg)
 
 char promp_default [256] = ":>>";
 char *prompt = promp_default;
@@ -290,15 +289,25 @@ void contarFrases()
     }
     if(bloqueActual->data == NULL || bloqueActual->sizeTotal == 0)
     {
-        printf(COLOR_GREEN "Error: El bloque '%s' tiene 0 frases\n" COLOR_WHITE, bloqueActual->bloqueName);
+        printf(COLOR_GREEN "El bloque '%s' tiene 0 frases\n" COLOR_WHITE, bloqueActual->bloqueName);
         return;
     }
     char *data = strdup(bloqueActual->data);
-    int cnt = -1;
+    int cnt = 0;
     char *token = strtok(data, ".");
     while(token != NULL)
     {
-        if(strlen(token) > 0)
+        int tieneContenido = 0;
+        for(int i = 0; token[i] != '\0'; i++)
+        {
+            if(token[i] != ' ' && token[i] != '\n' && token[i] != '\t' && token[i] != '\r')
+            {
+                tieneContenido = 1;
+                break;
+            }
+        }
+        
+        if(tieneContenido)
         {
             cnt++;
         }
@@ -405,6 +414,7 @@ Palabra *contarPalabras(Bloque *bloque)
     free(dataCopy);
     return tabla;
 }
+
 
 //Funcion para cargar los archivos en un bloque
 void cargarBloque(char *nomFich) 
@@ -616,6 +626,7 @@ void verPalabras(char *input)
     free(subcommand);
 }
 
+
 //Muestra los delimitadores actuales
 void delimitadorVer()
 {
@@ -633,6 +644,7 @@ void delimitadorVer()
 
     printf("\n \n");
 }
+
 
 //Comprueba si un delimitador ya existe en la cadena de delimitadores
 int delimeterExists(char c, char *delimiters, int numDelims)
